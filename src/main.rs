@@ -39,7 +39,7 @@ impl Page {
             Self::General => "General",
             Self::Appearance => "Appearance",
             Self::Input => "Input",
-            Self::Config => "Config file",
+            Self::Config => "Lua modules",
         }
     }
 
@@ -48,7 +48,7 @@ impl Page {
             Self::General => "Tune window behavior, gaps, borders, and layout.",
             Self::Appearance => "Adjust corner shape, opacity, and blur effects.",
             Self::Input => "Set keyboard layout and pointer behavior.",
-            Self::Config => "Review your config and keep custom directives intact.",
+            Self::Config => "Browse and edit the Lua modules in your Hyprland config directory.",
         }
     }
 
@@ -104,92 +104,124 @@ impl Default for Settings {
 }
 
 impl Settings {
-    fn from_config(config: &str) -> Self {
-        let defaults = Self::default();
-        Self {
-            gaps_in: read_value(config, "general", "gaps_in")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.gaps_in),
-            gaps_out: read_value(config, "general", "gaps_out")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.gaps_out),
-            border_size: read_value(config, "general", "border_size")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.border_size),
-            resize_on_border: read_bool(config, "general", "resize_on_border")
-                .unwrap_or(defaults.resize_on_border),
-            layout: read_value(config, "general", "layout")
-                .unwrap_or(defaults.layout.as_str())
-                .to_owned(),
-            rounding: read_value(config, "decoration", "rounding")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.rounding),
-            active_opacity: read_value(config, "decoration", "active_opacity")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.active_opacity),
-            inactive_opacity: read_value(config, "decoration", "inactive_opacity")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.inactive_opacity),
-            blur_enabled: read_bool(config, "decoration.blur", "enabled")
-                .unwrap_or(defaults.blur_enabled),
-            blur_size: read_value(config, "decoration.blur", "size")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.blur_size),
-            blur_passes: read_value(config, "decoration.blur", "passes")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.blur_passes),
-            keyboard_layout: read_value(config, "input", "kb_layout")
-                .unwrap_or(defaults.keyboard_layout.as_str())
-                .to_owned(),
-            sensitivity: read_value(config, "input", "sensitivity")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.sensitivity),
-            follow_mouse: read_value(config, "input", "follow_mouse")
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(defaults.follow_mouse),
-            numlock_by_default: read_bool(config, "input", "numlock_by_default")
-                .unwrap_or(defaults.numlock_by_default),
+    fn from_lua(config: &str) -> Self {
+        let mut settings = Self::default();
+        settings.overlay_lua(config);
+        settings
+    }
+
+    fn overlay_lua(&mut self, config: &str) {
+        if let Some(value) =
+            read_lua_value(config, &["general"], "gaps_in").and_then(|value| value.parse().ok())
+        {
+            self.gaps_in = value;
+        }
+        if let Some(value) =
+            read_lua_value(config, &["general"], "gaps_out").and_then(|value| value.parse().ok())
+        {
+            self.gaps_out = value;
+        }
+        if let Some(value) =
+            read_lua_value(config, &["general"], "border_size").and_then(|value| value.parse().ok())
+        {
+            self.border_size = value;
+        }
+        if let Some(value) = read_lua_bool(config, &["general"], "resize_on_border") {
+            self.resize_on_border = value;
+        }
+        if let Some(value) = read_lua_string(config, &["general"], "layout") {
+            self.layout = value.to_owned();
+        }
+        if let Some(value) =
+            read_lua_value(config, &["decoration"], "rounding").and_then(|value| value.parse().ok())
+        {
+            self.rounding = value;
+        }
+        if let Some(value) = read_lua_value(config, &["decoration"], "active_opacity")
+            .and_then(|value| value.parse().ok())
+        {
+            self.active_opacity = value;
+        }
+        if let Some(value) = read_lua_value(config, &["decoration"], "inactive_opacity")
+            .and_then(|value| value.parse().ok())
+        {
+            self.inactive_opacity = value;
+        }
+        if let Some(value) = read_lua_bool(config, &["decoration", "blur"], "enabled") {
+            self.blur_enabled = value;
+        }
+        if let Some(value) = read_lua_value(config, &["decoration", "blur"], "size")
+            .and_then(|value| value.parse().ok())
+        {
+            self.blur_size = value;
+        }
+        if let Some(value) = read_lua_value(config, &["decoration", "blur"], "passes")
+            .and_then(|value| value.parse().ok())
+        {
+            self.blur_passes = value;
+        }
+        if let Some(value) = read_lua_string(config, &["input"], "kb_layout") {
+            self.keyboard_layout = value.to_owned();
+        }
+        if let Some(value) =
+            read_lua_value(config, &["input"], "sensitivity").and_then(|value| value.parse().ok())
+        {
+            self.sensitivity = value;
+        }
+        if let Some(value) =
+            read_lua_value(config, &["input"], "follow_mouse").and_then(|value| value.parse().ok())
+        {
+            self.follow_mouse = value;
+        }
+        if let Some(value) = read_lua_bool(config, &["input"], "numlock_by_default") {
+            self.numlock_by_default = value;
         }
     }
 
-    fn write_to(&self, config: &str) -> String {
-        let mut result = config.to_owned();
-        for (section, key, value) in [
-            ("general", "gaps_in", self.gaps_in.to_string()),
-            ("general", "gaps_out", self.gaps_out.to_string()),
-            ("general", "border_size", self.border_size.to_string()),
-            (
-                "general",
-                "resize_on_border",
-                self.resize_on_border.to_string(),
-            ),
-            ("general", "layout", self.layout.clone()),
-            ("decoration", "rounding", self.rounding.to_string()),
-            (
-                "decoration",
-                "active_opacity",
-                format!("{:.2}", self.active_opacity),
-            ),
-            (
-                "decoration",
-                "inactive_opacity",
-                format!("{:.2}", self.inactive_opacity),
-            ),
-            ("decoration.blur", "enabled", self.blur_enabled.to_string()),
-            ("decoration.blur", "size", self.blur_size.to_string()),
-            ("decoration.blur", "passes", self.blur_passes.to_string()),
-            ("input", "kb_layout", self.keyboard_layout.clone()),
-            ("input", "sensitivity", format!("{:.2}", self.sensitivity)),
-            ("input", "follow_mouse", self.follow_mouse.to_string()),
-            (
-                "input",
-                "numlock_by_default",
-                self.numlock_by_default.to_string(),
-            ),
-        ] {
-            result = upsert_directive(&result, section, key, &value);
-        }
-        result
+    fn to_lua(&self) -> String {
+        format!(
+            "-- Managed by Hypr Settings. Edit other modules for custom configuration.\n\
+             hl.config({{\n\
+             \x20   general = {{\n\
+             \x20       gaps_in = {},\n\
+             \x20       gaps_out = {},\n\
+             \x20       border_size = {},\n\
+             \x20       resize_on_border = {},\n\
+             \x20       layout = {},\n\
+             \x20   }},\n\
+             \x20   decoration = {{\n\
+             \x20       rounding = {},\n\
+             \x20       active_opacity = {:.2},\n\
+             \x20       inactive_opacity = {:.2},\n\
+             \x20       blur = {{\n\
+             \x20           enabled = {},\n\
+             \x20           size = {},\n\
+             \x20           passes = {},\n\
+             \x20       }},\n\
+             \x20   }},\n\
+             \x20   input = {{\n\
+             \x20       kb_layout = {},\n\
+             \x20       sensitivity = {:.2},\n\
+             \x20       follow_mouse = {},\n\
+             \x20       numlock_by_default = {},\n\
+             \x20   }},\n\
+             }})\n",
+            self.gaps_in,
+            self.gaps_out,
+            self.border_size,
+            self.resize_on_border,
+            lua_quote(&self.layout),
+            self.rounding,
+            self.active_opacity,
+            self.inactive_opacity,
+            self.blur_enabled,
+            self.blur_size,
+            self.blur_passes,
+            lua_quote(&self.keyboard_layout),
+            self.sensitivity,
+            self.follow_mouse,
+            self.numlock_by_default,
+        )
     }
 }
 
@@ -198,6 +230,12 @@ struct HyprSettingsApp {
     settings: Settings,
     config_text: String,
     config_path: PathBuf,
+    config_dir: PathBuf,
+    entry_path: PathBuf,
+    config_files: Vec<PathBuf>,
+    selected_file: PathBuf,
+    editor_dirty: bool,
+    new_file_name: String,
     dirty: bool,
     message: String,
     message_is_error: bool,
@@ -214,26 +252,69 @@ impl HyprSettingsApp {
         style.visuals.selection.bg_fill = ACCENT;
         context.egui_ctx.set_style(style);
 
-        let config_path = config_path();
-        let (config_text, message, message_is_error) = match fs::read_to_string(&config_path) {
-            Ok(config) => (config, "Loaded your Hyprland config".to_owned(), false),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (
-                String::new(),
-                "No config found yet — defaults are ready to customize".to_owned(),
-                false,
-            ),
+        let config_dir = config_dir();
+        let config_path = config_dir.join("hypr-settings.lua");
+        let entry_path = config_dir.join("hyprland.lua");
+        let (settings_lua, settings_error) = match fs::read_to_string(&config_path) {
+            Ok(lua) => (lua, None),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (String::new(), None),
             Err(error) => (
                 String::new(),
-                format!("Could not read config: {error}"),
-                true,
+                Some(format!("Could not read settings module: {error}")),
             ),
         };
-        let settings = Settings::from_config(&config_text);
+        let (config_files, scan_error) = match discover_lua_files(&config_dir) {
+            Ok(files) => (files, None),
+            Err(error) => (
+                Vec::new(),
+                Some(format!("Could not list Lua modules: {error}")),
+            ),
+        };
+        let (settings, module_error) = if settings_lua.is_empty() {
+            match load_settings_from_modules(&config_files, &config_path) {
+                Ok(settings) => (settings, None),
+                Err(error) => (
+                    Settings::default(),
+                    Some(format!("Could not read Hyprland Lua modules: {error}")),
+                ),
+            }
+        } else {
+            (Settings::from_lua(&settings_lua), None)
+        };
+        let selected_file = config_files
+            .iter()
+            .find(|path| **path != config_path)
+            .cloned()
+            .unwrap_or_else(|| entry_path.clone());
+        let (editor_text, mut message, mut message_is_error) =
+            match fs::read_to_string(&selected_file) {
+                Ok(text) => (text, "Loaded Hyprland Lua configuration".to_owned(), false),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => (
+                    String::new(),
+                    "Ready to create hyprland.lua and a settings module".to_owned(),
+                    false,
+                ),
+                Err(error) => (
+                    String::new(),
+                    format!("Could not read Lua config: {error}"),
+                    true,
+                ),
+            };
+        if let Some(error) = settings_error.or(scan_error).or(module_error) {
+            message = error;
+            message_is_error = true;
+        }
         Self {
             page: Page::General,
             settings,
-            config_text,
+            config_text: editor_text,
             config_path,
+            config_dir,
+            entry_path,
+            config_files,
+            selected_file,
+            editor_dirty: false,
+            new_file_name: String::new(),
             dirty: false,
             message,
             message_is_error,
@@ -241,13 +322,43 @@ impl HyprSettingsApp {
     }
 
     fn save(&mut self) {
-        let updated = self.settings.write_to(&self.config_text);
-        match atomic_write(&self.config_path, updated.as_bytes()) {
+        let settings_lua = self.settings.to_lua();
+        let result = (|| {
+            if self.editor_dirty && self.selected_file != self.config_path {
+                atomic_write(&self.selected_file, self.config_text.as_bytes())?;
+            }
+            atomic_write(&self.config_path, settings_lua.as_bytes())?;
+            ensure_module_loaded(&self.entry_path)?;
+            Ok::<(), std::io::Error>(())
+        })();
+        match result {
             Ok(()) => {
-                self.config_text = updated;
+                self.editor_dirty = false;
                 self.dirty = false;
-                self.message = "Saved Hyprland configuration".to_owned();
-                self.message_is_error = false;
+                for path in [&self.config_path, &self.entry_path] {
+                    if !self.config_files.contains(path) {
+                        self.config_files.push(path.clone());
+                    }
+                }
+                self.config_files.sort();
+                let refresh_error = if self.selected_file == self.entry_path {
+                    match fs::read_to_string(&self.entry_path) {
+                        Ok(text) => {
+                            self.config_text = text;
+                            None
+                        }
+                        Err(error) => Some(error),
+                    }
+                } else {
+                    None
+                };
+                if let Some(error) = refresh_error {
+                    self.message = format!("Saved, but could not reload entry config: {error}");
+                    self.message_is_error = true;
+                } else {
+                    self.message = "Saved Lua settings and module".to_owned();
+                    self.message_is_error = false;
+                }
             }
             Err(error) => {
                 self.message = format!("Could not save config: {error}");
@@ -309,9 +420,13 @@ impl HyprSettingsApp {
 
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                 ui.add_space(16.0);
-                ui.label(RichText::new("Hyprland config").size(11.0).color(MUTED));
                 ui.label(
-                    RichText::new(self.config_path.display().to_string())
+                    RichText::new("Lua config directory")
+                        .size(11.0)
+                        .color(MUTED),
+                );
+                ui.label(
+                    RichText::new(self.config_dir.display().to_string())
                         .size(10.0)
                         .color(MUTED),
                 );
@@ -360,7 +475,7 @@ impl HyprSettingsApp {
                 egui::ComboBox::from_id_salt("layout")
                     .selected_text(&self.settings.layout)
                     .show_ui(ui, |ui| {
-                        for layout in ["dwindle", "master"] {
+                        for layout in ["dwindle", "master", "scrolling", "monocle"] {
                             Self::mark_changed(
                                 &mut self.dirty,
                                 &mut self.message,
@@ -495,14 +610,17 @@ impl HyprSettingsApp {
                 egui::ComboBox::from_id_salt("follow_mouse")
                     .selected_text(match self.settings.follow_mouse {
                         0 => "Disabled",
-                        2 => "Always",
-                        _ => "When entering a window",
+                        1 => "Always",
+                        2 => "Detached from keyboard",
+                        3 => "Fully separate focus",
+                        _ => "Always",
                     })
                     .show_ui(ui, |ui| {
                         for (value, label) in [
                             (0, "Disabled"),
-                            (1, "When entering a window"),
-                            (2, "Always"),
+                            (1, "Always"),
+                            (2, "Detached from keyboard"),
+                            (3, "Fully separate focus"),
                         ] {
                             Self::mark_changed(
                                 &mut self.dirty,
@@ -528,22 +646,110 @@ impl HyprSettingsApp {
 
     fn draw_config(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("hyprland.conf").strong());
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Load form values").clicked() {
-                    self.settings = Settings::from_config(&self.config_text);
-                    self.dirty = true;
-                    self.message = "Loaded managed settings from the editor".to_owned();
-                    self.message_is_error = false;
+            ui.label(RichText::new("Lua modules").strong());
+            egui::ComboBox::from_id_salt("config_file")
+                .selected_text(
+                    self.selected_file
+                        .strip_prefix(&self.config_dir)
+                        .unwrap_or(&self.selected_file)
+                        .display()
+                        .to_string(),
+                )
+                .show_ui(ui, |ui| {
+                    for path in self
+                        .config_files
+                        .iter()
+                        .filter(|path| **path != self.config_path)
+                    {
+                        let label = path
+                            .strip_prefix(&self.config_dir)
+                            .unwrap_or(path)
+                            .display()
+                            .to_string();
+                        if ui
+                            .selectable_label(*path == self.selected_file, label)
+                            .clicked()
+                        {
+                            if self.editor_dirty {
+                                self.message =
+                                    "Save or reload this module before switching files".to_owned();
+                                self.message_is_error = true;
+                            } else {
+                                self.selected_file = path.clone();
+                                match fs::read_to_string(path) {
+                                    Ok(text) => {
+                                        self.config_text = text;
+                                        self.editor_dirty = false;
+                                    }
+                                    Err(error) => {
+                                        self.message =
+                                            format!("Could not read Lua module: {error}");
+                                        self.message_is_error = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            if ui.button("Load form values").clicked() {
+                match fs::read_to_string(&self.config_path) {
+                    Ok(lua) => {
+                        self.settings = Settings::from_lua(&lua);
+                        self.dirty = true;
+                        self.message = "Loaded values from hypr-settings.lua".to_owned();
+                        self.message_is_error = false;
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        self.message = "No saved settings module yet".to_owned();
+                        self.message_is_error = true;
+                    }
+                    Err(error) => {
+                        self.message = format!("Could not read settings module: {error}");
+                        self.message_is_error = true;
+                    }
                 }
-            });
+            }
         });
         ui.add_space(6.0);
         ui.label(
-            RichText::new("Your edits to other directives are preserved when you save.")
-                .size(12.0)
-                .color(MUTED),
+            RichText::new(
+                "Edit any Lua module. Form settings are saved separately in hypr-settings.lua.",
+            )
+            .size(12.0)
+            .color(MUTED),
         );
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            ui.label("New module");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.new_file_name)
+                    .desired_width(200.0)
+                    .hint_text("e.g. monitors.lua"),
+            );
+            if ui
+                .add_enabled(!self.editor_dirty, egui::Button::new("Create"))
+                .clicked()
+            {
+                match create_lua_module(&self.config_dir, &self.new_file_name) {
+                    Ok(path) => {
+                        self.config_files.push(path.clone());
+                        self.config_files.sort();
+                        self.selected_file = path;
+                        self.config_text.clear();
+                        self.new_file_name.clear();
+                        self.editor_dirty = true;
+                        self.dirty = true;
+                        self.message =
+                            "Created a Lua module; add require(...) to load it".to_owned();
+                        self.message_is_error = false;
+                    }
+                    Err(error) => {
+                        self.message = format!("Could not create Lua module: {error}");
+                        self.message_is_error = true;
+                    }
+                }
+            }
+        });
         ui.add_space(12.0);
         let editor = egui::TextEdit::multiline(&mut self.config_text)
             .font(egui::TextStyle::Monospace)
@@ -554,7 +760,13 @@ impl HyprSettingsApp {
             &mut self.dirty,
             &mut self.message,
             &mut self.message_is_error,
-            ui.add(editor).changed(),
+            {
+                let changed = ui.add(editor).changed();
+                if changed {
+                    self.editor_dirty = true;
+                }
+                changed
+            },
         );
     }
 
@@ -609,7 +821,10 @@ impl eframe::App for HyprSettingsApp {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let save = ui.add_enabled(
-                            self.dirty || !self.config_path.exists(),
+                            self.dirty
+                                || self.editor_dirty
+                                || !self.config_path.exists()
+                                || !self.entry_path.exists(),
                             egui::Button::new(
                                 RichText::new("Save changes")
                                     .strong()
@@ -623,15 +838,26 @@ impl eframe::App for HyprSettingsApp {
                         }
                         if ui.button("Reload").clicked() {
                             match fs::read_to_string(&self.config_path) {
-                                Ok(config) => {
-                                    self.settings = Settings::from_config(&config);
-                                    self.config_text = config;
+                                Ok(lua) => self.settings = Settings::from_lua(&lua),
+                                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                                    self.settings = Settings::default()
+                                }
+                                Err(error) => {
+                                    self.message =
+                                        format!("Could not reload settings module: {error}");
+                                    self.message_is_error = true;
+                                }
+                            }
+                            match fs::read_to_string(&self.selected_file) {
+                                Ok(text) => {
+                                    self.config_text = text;
+                                    self.editor_dirty = false;
                                     self.dirty = false;
-                                    self.message = "Reloaded Hyprland config".to_owned();
+                                    self.message = "Reloaded Lua configuration".to_owned();
                                     self.message_is_error = false;
                                 }
                                 Err(error) => {
-                                    self.message = format!("Could not reload config: {error}");
+                                    self.message = format!("Could not reload Lua module: {error}");
                                     self.message_is_error = true;
                                 }
                             }
@@ -677,179 +903,208 @@ impl eframe::App for HyprSettingsApp {
     }
 }
 
-fn config_path() -> PathBuf {
-    env::var_os("HOME")
+fn config_dir() -> PathBuf {
+    env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join(".config/hypr/hyprland.conf")
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .unwrap_or_else(|| PathBuf::from(".config"))
+        .join("hypr")
 }
 
-fn read_value<'a>(config: &'a str, section: &str, key: &str) -> Option<&'a str> {
-    let (start, end) = section_bounds_path(config, section)?;
-    let lines: Vec<&str> = config.lines().collect();
-    let mut depth = 1_i32;
-    for line in lines.iter().take(end).skip(start + 1) {
-        if depth == 1
-            && let Some((name, value)) = directive(line)
-            && name == key
-        {
-            return Some(value);
-        }
-        depth += brace_delta(line);
+fn lua_quote(value: &str) -> String {
+    format!(
+        "\"{}\"",
+        value
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n")
+    )
+}
+
+fn read_lua_string<'a>(config: &'a str, section: &[&str], key: &str) -> Option<&'a str> {
+    let value = read_lua_value(config, section, key)?;
+    let quote = value.chars().next()?;
+    if quote != '"' && quote != '\'' {
+        return None;
     }
-    None
+    value.strip_prefix(quote)?.strip_suffix(quote)
 }
 
-fn read_bool(config: &str, section: &str, key: &str) -> Option<bool> {
-    match read_value(config, section, key)?
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "true" | "1" | "yes" => Some(true),
-        "false" | "0" | "no" => Some(false),
+fn read_lua_bool(config: &str, section: &[&str], key: &str) -> Option<bool> {
+    match read_lua_value(config, section, key)? {
+        "true" => Some(true),
+        "false" => Some(false),
         _ => None,
     }
 }
 
-fn directive(line: &str) -> Option<(&str, &str)> {
-    let content = line.split('#').next()?.trim();
-    let (key, value) = content.split_once('=')?;
-    Some((key.trim(), value.trim()))
-}
-
-fn section_bounds_path(config: &str, path: &str) -> Option<(usize, usize)> {
-    let lines: Vec<String> = config.lines().map(str::to_owned).collect();
+fn read_lua_value<'a>(config: &'a str, section: &[&str], key: &str) -> Option<&'a str> {
+    let lines: Vec<&str> = config.lines().collect();
     let mut bounds = None;
-    for section in path.split('.') {
-        bounds = Some(find_section_bounds(&lines, section, bounds)?);
+    for name in section {
+        bounds = Some(lua_table_bounds(&lines, name, bounds)?);
     }
-    bounds
+    let (start, end) = bounds?;
+    let mut depth = 1_i32;
+    for line in lines.iter().take(end).skip(start + 1) {
+        let code = line.split("--").next()?.trim();
+        if depth == 1
+            && let Some((name, value)) = code.split_once('=')
+            && name.trim() == key
+        {
+            return Some(value.trim().trim_end_matches(',').trim());
+        }
+        depth += lua_brace_delta(line);
+    }
+    None
 }
 
-fn find_section_bounds(
-    lines: &[String],
-    section: &str,
+fn lua_table_bounds(
+    lines: &[&str],
+    name: &str,
     parent: Option<(usize, usize)>,
 ) -> Option<(usize, usize)> {
     let (first, last, target_depth) = match parent {
         Some((start, end)) => (start + 1, end, 1),
-        None => (0, lines.len(), 0),
+        None => (0, lines.len(), -1),
     };
     let mut depth = target_depth;
     let mut index = first;
     let mut found = None;
     while index < last {
-        if depth == target_depth && section_header(&lines[index]) == Some(section) {
+        let code = lines[index].split("--").next()?.trim();
+        if (target_depth < 0 || depth == target_depth)
+            && code
+                .strip_prefix(name)
+                .is_some_and(|remainder| remainder.trim_start().starts_with("= {"))
+        {
             let start = index;
-            let mut block_depth = brace_delta(&lines[index]);
+            let mut table_depth = lua_brace_delta(lines[index]);
             index += 1;
-            while index < last && block_depth > 0 {
-                block_depth += brace_delta(&lines[index]);
+            while index < last && table_depth > 0 {
+                table_depth += lua_brace_delta(lines[index]);
                 index += 1;
             }
-            if block_depth == 0 {
+            if table_depth == 0 {
                 found = Some((start, index - 1));
+                continue;
             }
-        } else {
-            depth += brace_delta(&lines[index]);
-            index += 1;
+            return found;
         }
+        depth += lua_brace_delta(lines[index]);
+        index += 1;
     }
     found
 }
 
-fn section_header(line: &str) -> Option<&str> {
-    line.split('#')
-        .next()?
-        .trim()
-        .strip_suffix('{')
-        .map(str::trim)
-}
-
-fn brace_delta(line: &str) -> i32 {
-    let code = line.split('#').next().unwrap_or_default();
-    code.chars().fold(0, |depth, character| match character {
-        '{' => depth + 1,
-        '}' => depth - 1,
-        _ => depth,
-    })
-}
-
-fn upsert_directive(config: &str, section: &str, key: &str, value: &str) -> String {
-    let mut lines: Vec<String> = config.lines().map(str::to_owned).collect();
-    let mut parent = None;
-    let mut bounds = None;
-    let path: Vec<&str> = section.split('.').collect();
-    for (depth, part) in path.iter().enumerate() {
-        bounds = find_section_bounds(&lines, part, parent);
-        if bounds.is_none() {
-            match parent {
-                Some((parent_start, parent_end)) => {
-                    let indent = lines[parent_start]
-                        .chars()
-                        .take_while(|character| character.is_whitespace())
-                        .collect::<String>()
-                        + "    ";
-                    lines.splice(
-                        parent_end..parent_end,
-                        [format!("{indent}{part} {{"), format!("{indent}}}")],
-                    );
-                    bounds = Some((parent_end, parent_end + 1));
-                }
-                None => {
-                    if !lines.is_empty() && !lines.last().is_some_and(String::is_empty) {
-                        lines.push(String::new());
-                    }
-                    let start = lines.len();
-                    lines.extend([format!("{part} {{"), "}".to_owned()]);
-                    bounds = Some((start, start + 1));
-                }
+fn lua_brace_delta(line: &str) -> i32 {
+    let mut depth = 0;
+    let mut quote = None;
+    let mut escaped = false;
+    for character in line.chars() {
+        if let Some(active_quote) = quote {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == active_quote {
+                quote = None;
             }
+            continue;
         }
-        parent = bounds;
-        if depth + 1 == path.len() {
+        if character == '-' {
             break;
         }
-    }
-
-    let (start, end) = bounds.expect("section path always has at least one component");
-    let mut nesting_depth = 1_i32;
-    let mut found = None;
-    for (index, line) in lines.iter().enumerate().take(end).skip(start + 1) {
-        if nesting_depth == 1 && directive(line).is_some_and(|(name, _)| name == key) {
-            found = Some(index);
+        match character {
+            '"' | '\'' => quote = Some(character),
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
         }
-        nesting_depth += brace_delta(line);
     }
-    if let Some(index) = found {
-        let old = &lines[index];
-        let indent = &old[..old.len() - old.trim_start().len()];
-        let comment = old.find('#').map(|position| {
-            let spacing = old[..position]
-                .chars()
-                .rev()
-                .take_while(|character| character.is_whitespace())
-                .collect::<String>()
-                .chars()
-                .rev()
-                .collect::<String>();
-            format!("{spacing}{}", &old[position..])
-        });
-        lines[index] = format!("{indent}{key} = {value}{}", comment.unwrap_or_default());
-    } else {
-        let indent = lines[start]
-            .chars()
-            .take_while(|character| character.is_whitespace())
-            .collect::<String>()
-            + "    ";
-        lines.insert(end, format!("{indent}{key} = {value}"));
+    depth
+}
+
+fn discover_lua_files(root: &Path) -> std::io::Result<Vec<PathBuf>> {
+    fn visit(directory: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
+        if !directory.exists() {
+            return Ok(());
+        }
+        for entry in fs::read_dir(directory)? {
+            let entry = entry?;
+            let file_type = entry.file_type()?;
+            if file_type.is_dir() {
+                visit(&entry.path(), files)?;
+            } else if file_type.is_file()
+                && entry
+                    .path()
+                    .extension()
+                    .is_some_and(|extension| extension == "lua")
+            {
+                files.push(entry.path());
+            }
+        }
+        Ok(())
     }
 
-    let mut output = lines.join("\n");
-    if config.ends_with('\n') || config.is_empty() {
-        output.push('\n');
+    let mut files = Vec::new();
+    visit(root, &mut files)?;
+    files.sort();
+    Ok(files)
+}
+
+fn load_settings_from_modules(files: &[PathBuf], managed_path: &Path) -> std::io::Result<Settings> {
+    let mut settings = Settings::default();
+    for path in files.iter().filter(|path| **path != managed_path) {
+        settings.overlay_lua(&fs::read_to_string(path)?);
     }
-    output
+    Ok(settings)
+}
+
+fn ensure_module_loaded(entry_path: &Path) -> std::io::Result<()> {
+    let mut config = match fs::read_to_string(entry_path) {
+        Ok(config) => config,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error),
+    };
+    if config.lines().any(|line| {
+        let line = line.trim();
+        !line.starts_with("--")
+            && (line.contains("require(\"hypr-settings\")")
+                || line.contains("require('hypr-settings')"))
+    }) {
+        return Ok(());
+    }
+    if !config.is_empty() && !config.ends_with('\n') {
+        config.push('\n');
+    }
+    config.push_str("\n-- Hypr Settings managed module\nrequire(\"hypr-settings\")\n");
+    atomic_write(entry_path, config.as_bytes())
+}
+
+fn create_lua_module(root: &Path, name: &str) -> std::io::Result<PathBuf> {
+    let name = name.trim();
+    let file_name = Path::new(name);
+    if name.is_empty()
+        || file_name.components().count() != 1
+        || file_name.file_name().and_then(|name| name.to_str()) != Some(name)
+        || file_name
+            .extension()
+            .is_none_or(|extension| extension != "lua")
+        || name == "hypr-settings.lua"
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "enter a simple .lua filename (hypr-settings.lua is reserved)",
+        ));
+    }
+    fs::create_dir_all(root)?;
+    let path = root.join(name);
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)?;
+    Ok(path)
 }
 
 fn atomic_write(path: &Path, contents: &[u8]) -> std::io::Result<()> {
@@ -865,41 +1120,97 @@ mod tests {
     use super::*;
 
     #[test]
-    fn managed_directives_are_updated_without_losing_custom_config() {
-        let config = "# personal config\n\nsource = ~/.config/hypr/theme.conf\n\ngeneral {\n    gaps_in = 3 # keep this note\n    border_size = 1\n}\n\nbind = SUPER, Q, killactive\n";
-        let mut settings = Settings::from_config(config);
-        settings.gaps_in = 9;
-        settings.gaps_out = 14;
-        let updated = settings.write_to(config);
+    fn settings_round_trip_through_native_hyprland_lua() {
+        let settings = Settings {
+            gaps_in: 9,
+            gaps_out: 14,
+            blur_enabled: false,
+            keyboard_layout: "us,ru".to_owned(),
+            ..Settings::default()
+        };
 
-        assert!(updated.contains("gaps_in = 9 # keep this note"));
-        assert!(updated.contains("source = ~/.config/hypr/theme.conf"));
-        assert!(updated.contains("bind = SUPER, Q, killactive"));
-        assert!(updated.contains("gaps_out = 14"));
+        let lua = settings.to_lua();
+        let parsed = Settings::from_lua(&lua);
+
+        assert_eq!(parsed.gaps_in, 9);
+        assert_eq!(parsed.gaps_out, 14);
+        assert!(!parsed.blur_enabled);
+        assert_eq!(parsed.keyboard_layout, "us,ru");
     }
 
     #[test]
-    fn values_inside_nested_sections_are_not_mistaken_for_directives() {
-        let config = "decoration {\n  blur {\n    enabled = false\n  }\n  rounding = 7\n}\n";
-        assert_eq!(read_value(config, "decoration", "rounding"), Some("7"));
-        assert_eq!(read_bool(config, "decoration.blur", "enabled"), Some(false));
+    fn lua_settings_are_read_from_nested_tables_and_ignore_comments() {
+        let lua = r#"
+hl.config({
+    decoration = {
+        rounding = 7,
+        blur = {
+            enabled = false, -- keep disabled
+        },
+    },
+})
+"#;
+        assert_eq!(read_lua_value(lua, &["decoration"], "rounding"), Some("7"));
+        assert_eq!(
+            read_lua_bool(lua, &["decoration", "blur"], "enabled"),
+            Some(false)
+        );
     }
 
     #[test]
-    fn missing_sections_are_appended_without_dropping_existing_content() {
-        let config = "source = ./local.conf";
-        let updated = upsert_directive(config, "input", "kb_layout", "us");
-        assert!(updated.starts_with("source = ./local.conf\n"));
-        assert!(updated.contains("input {\n    kb_layout = us\n}"));
+    fn last_config_invocation_and_module_override_are_used() {
+        let earlier = "hl.config({\n    general = {\n        gaps_in = 3,\n    },\n})\nhl.config({\n    general = {\n        gaps_in = 11,\n    },\n})\n";
+        assert_eq!(read_lua_value(earlier, &["general"], "gaps_in"), Some("11"));
+
+        let dir =
+            std::env::temp_dir().join(format!("hypr-settings-overlay-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let main = dir.join("hyprland.lua");
+        let module = dir.join("settings.lua");
+        fs::write(&main, earlier).unwrap();
+        fs::write(
+            &module,
+            "hl.config({\n    general = {\n        gaps_in = 15,\n    },\n})\n",
+        )
+        .unwrap();
+        let settings =
+            load_settings_from_modules(&[main, module], &dir.join("managed.lua")).unwrap();
+        assert_eq!(settings.gaps_in, 15);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn missing_nested_sections_are_created_inside_the_parent() {
-        let config = "decoration {\n  rounding = 6\n}\n";
-        let updated = upsert_directive(config, "decoration.blur", "enabled", "true");
-        assert!(updated.contains(
-            "decoration {\n  rounding = 6\n    blur {\n        enabled = true\n    }\n}\n"
+    fn module_loading_is_added_once_and_existing_configuration_is_preserved() {
+        let dir = std::env::temp_dir().join(format!(
+            "hypr-settings-test-{}-{}",
+            std::process::id(),
+            std::thread::current().name().unwrap_or("test")
         ));
-        assert!(!updated.contains("\nblur {\n"));
+        fs::create_dir_all(&dir).unwrap();
+        let entry = dir.join("hyprland.lua");
+        fs::write(&entry, "hl.config({ general = { gaps_in = 6 } })\n").unwrap();
+
+        ensure_module_loaded(&entry).unwrap();
+        ensure_module_loaded(&entry).unwrap();
+        let contents = fs::read_to_string(&entry).unwrap();
+        assert_eq!(contents.matches("require(\"hypr-settings\")").count(), 1);
+        assert!(contents.starts_with("hl.config"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn discovers_multiple_lua_modules_recursively() {
+        let dir =
+            std::env::temp_dir().join(format!("hypr-settings-modules-{}", std::process::id()));
+        fs::create_dir_all(dir.join("devices")).unwrap();
+        fs::write(dir.join("hyprland.lua"), "").unwrap();
+        fs::write(dir.join("devices/input.lua"), "").unwrap();
+        fs::write(dir.join("ignored.conf"), "").unwrap();
+
+        let files = discover_lua_files(&dir).unwrap();
+        assert_eq!(files.len(), 2);
+        assert!(files.iter().any(|path| path.ends_with("hyprland.lua")));
+        assert!(files.iter().any(|path| path.ends_with("input.lua")));
+        fs::remove_dir_all(dir).unwrap();
     }
 }

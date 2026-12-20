@@ -1,17 +1,18 @@
 # Hypr Settings
 
 A native Rust desktop app for configuring Hyprland. Adjust common window,
-appearance, and input settings through a GUI, or edit `hyprland.conf` directly.
-Saving updates the directives managed by the GUI while preserving other
-configuration lines and custom binds.
+appearance, and input settings through a GUI, with native support for
+Hyprland's Lua configuration and module system.
 
 ## Features
 
 - General: gaps, border size, layout, and resize-on-border behavior.
 - Appearance: rounding, opacity, and blur.
 - Input: keyboard layout, pointer sensitivity, focus behavior, and Num Lock.
-- Config editor for custom Hyprland directives.
-- Saves atomically to `~/.config/hypr/hyprland.conf`.
+- Browse and edit multiple `.lua` modules under `~/.config/hypr`.
+- Stores GUI-managed settings in `hypr-settings.lua`, loaded through
+  `require("hypr-settings")` from `hyprland.lua`.
+- Saves modules atomically and leaves your existing Lua setup intact.
 
 ## Run
 
@@ -27,8 +28,8 @@ Prebuilt Linux x86_64 archives are published on the
 the archive and run `./hypr-settings`. The binary uses your system's Wayland/X11
 and OpenGL libraries.
 
-The app does not restart or reload Hyprland automatically. Apply saved changes
-using your normal Hyprland reload workflow.
+Save changes, then reload Hyprland for them to take effect. Newly created Lua
+modules need a `require("module-name")` in `hyprland.lua` to be loaded.
 
 ## Tests
 

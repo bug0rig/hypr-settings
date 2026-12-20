@@ -44,8 +44,8 @@ jobs:
           cat > dist/hypr-settings-linux-x86_64/README.txt <<'EOF'
           Hypr Settings — Linux x86_64
 
-          Run ./hypr-settings from this directory. The app reads and saves
-          ~/.config/hypr/hyprland.conf.
+          Run ./hypr-settings from this directory. The app manages
+          ~/.config/hypr/hypr-settings.lua and loads it from hyprland.lua.
 
           This build uses the system's Wayland/X11 and OpenGL libraries.
           EOF
