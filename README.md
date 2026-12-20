@@ -22,6 +22,11 @@ then run:
 cargo run --release
 ```
 
+Prebuilt Linux x86_64 archives are published on the
+[GitHub Releases page](https://github.com/bug0rig/hypr-settings/releases). Extract
+the archive and run `./hypr-settings`. The binary uses your system's Wayland/X11
+and OpenGL libraries.
+
 The app does not restart or reload Hyprland automatically. Apply saved changes
 using your normal Hyprland reload workflow.
 
