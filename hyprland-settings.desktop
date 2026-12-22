@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hyprland Settings
+Comment=Configure Hyprland: appearance, layout, input, animations and keybinds
+Exec=/home/user/hyprland-settings/hyprland-settings
+Icon=/home/user/hyprland-settings/assets/hyprland-settings.svg
+Terminal=false
+Categories=Settings;System;
+Keywords=hyprland;compositor;settings;config;animations;keybinds;
+StartupNotify=true
+StartupWMClass=hyprland-settings

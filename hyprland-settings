@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+
+# The user's ~/.local/lib can carry libraries that clash with Qt's Wayland
+# plugin; the app only needs system PySide6, so start from a clean loader path.
+exec env -u LD_LIBRARY_PATH -u LD_LIBRARY_PATH_ORIG /usr/bin/python3 "$DIR/app.py" "$@"
